@@ -1,0 +1,271 @@
+---FILE: README.md
+# Simple Task Management API
+
+**Description:**
+
+This project provides a simple RESTful API for managing tasks. It allows users to create, read, update, and delete tasks. The frontend provides a basic interface for interacting with the API.
+
+**Why it's useful:**
+
+This is a practical example of a full-stack web service that demonstrates the basics of API development and frontend integration. It's useful for learning about RESTful APIs, database interaction, and building simple web applications.
+
+**Installation:**
+
+1.  **Clone the repository:**
+    ```bash
+    git clone https://github.com/your-username/simple-task-management.git
+    cd simple-task-management
+    ```
+
+2.  **Set up the backend:**
+    *   Create a `.env` file in the root directory and populate it with the following environment variables:
+        ```
+        DATABASE_URL=sqlite:///tasks.db
+        ```
+    *   Install dependencies:
+        ```bash
+        pip install -r requirements.txt
+        ```
+    *   Run the backend server:
+        ```bash
+        python app.py
+        ```
+
+3.  **Set up the frontend:**
+    *   Open `index.html` in your web browser.
+
+**API Endpoints:**
+
+*   `GET /tasks`: Retrieves all tasks.
+*   `GET /tasks/{id}`: Retrieves a specific task by ID.
+*   `POST /tasks`: Creates a new task.  Request body should be a JSON object with `title` and `description` fields.
+*   `PUT /tasks/{id}`: Updates an existing task. Request body should be a JSON object with `title` and/or `description` fields.
+*   `DELETE /tasks/{id}`: Deletes a task by ID.
+
+**Example Usage:**
+
+*   **Create a task:**
+    `POST /tasks`
+    Request Body:
+    ```json
+    {
+      "title": "Grocery Shopping",
+      "description": "Buy milk, eggs, and bread"
+    }
+    ```
+    Response:
+    ```json
+    {
+      "id": 1,
+      "title": "Grocery Shopping",
+      "description": "Buy milk, eggs, and bread",
+      "created_at": "2023-10-27T10:00:00Z"
+    }
+    ```
+
+*   **Get all tasks:**
+    `GET /tasks`
+    Response:
+    ```json
+    [
+      {
+        "id": 1,
+        "title": "Grocery Shopping",
+        "description": "Buy milk, eggs, and bread",
+        "created_at": "2023-10-27T10:00:00Z"
+      }
+    ]
+    ```
+
+**License:**
+
+MIT License
+
+---FILE: app.py
+from flask import Flask, jsonify, request
+from flask_sqlalchemy import SQLAlchemy
+
+app = Flask(__name__)
+app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///tasks.db'
+db = SQLAlchemy(app)
+
+class Task(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(255), nullable=False)
+    description = db.Column(db.String(255), nullable=False)
+    created_at = db.Column(db.DateTime, server_default=db.func.now())
+
+    def __repr__(self):
+        return f'<Task {self.title}>'
+
+@app.route('/tasks', methods=['GET'])
+def get_tasks():
+    tasks = Task.query.all()
+    task_list = [task.to_dict() for task in tasks]
+    return jsonify(task_list)
+
+@app.route('/tasks/<int:id>', methods=['GET'])
+def get_task(id):
+    task = Task.query.get_or_404(id)
+    return jsonify(task.to_dict())
+
+@app.route('/tasks', methods=['POST'])
+def create_task():
+    data = request.get_json()
+    title = data.get('title')
+    description = data.get('description')
+
+    if not title:
+        return jsonify({'error': 'Title is required'}), 400
+
+    new_task = Task(title=title, description=description)
+    db.session.add(new_task)
+    db.session.commit()
+
+    return jsonify(new_task.to_dict()), 201
+
+@app.route('/tasks/<int:id>', methods=['PUT'])
+def update_task(id):
+    task = Task.query.get_or_404(id)
+    data = request.get_json()
+
+    task.title = data.get('title', task.title)
+    task.description = data.get('description', task.description)
+
+    db.session.commit()
+
+    return jsonify(task.to_dict())
+
+@app.route('/tasks/<int:id>', methods=['DELETE'])
+def delete_task(id):
+    task = Task.query.get_or_404(id)
+    db.session.delete(task)
+    db.session.commit()
+
+    return jsonify({'message': 'Task deleted'})
+
+if __name__ == '__main__':
+    with app.app_context():
+        db.create_all()
+    app.run(debug=True)
+---FILE: index.html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Task Management</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <h1>Simple Task Management</h1>
+
+    <button id="newTaskButton">Add New Task</button>
+
+    <div id="taskList">
+        <!-- Tasks will be displayed here -->
+    </div>
+
+    <script src="scripts.js"></script>
+</body>
+</html>
+---FILE: scripts.js
+document.addEventListener('DOMContentLoaded', function() {
+    const newTaskButton = document.getElementById('newTaskButton');
+    const taskList = document.getElementById('taskList');
+
+    // Fetch tasks from the API
+    fetch('/tasks')
+        .then(response => response.json())
+        .then(tasks => {
+            taskList.innerHTML = ''; // Clear existing tasks
+            tasks.forEach(task => {
+                const taskElement = document.createElement('div');
+                taskElement.innerHTML = `
+                    <h3>${task.title}</h3>
+                    <p>${task.description}</p>
+                    <button class="deleteTaskButton" data-id="${task.id}">Delete</button>
+                `;
+                taskList.appendChild(taskElement);
+            });
+        })
+        .catch(error => console.error('Error fetching tasks:', error));
+
+    // Add new task
+    newTaskButton.addEventListener('click', () => {
+        // Implement adding new task functionality here
+        // This is a placeholder
+        alert('Add new task functionality is not implemented yet.');
+    });
+
+    // Delete task
+    taskList.addEventListener('click', function(event) {
+        if (event.target.classList.contains('deleteTaskButton')) {
+            const taskId = event.target.dataset.id;
+            if (confirm('Are you sure you want to delete this task?')) {
+                fetch(`/tasks/${taskId}`, { method: 'DELETE' })
+                    .then(response => response.json())
+                    .then(data => {
+                        // Refresh task list after deletion
+                        fetch('/tasks')
+                            .then(response => response.json())
+                            .then(tasks => {
+                                taskList.innerHTML = '';
+                                tasks.forEach(task => {
+                                    const taskElement = document.createElement('div');
+                                    taskElement.innerHTML = `
+                                        <h3>${task.title}</h3>
+                                        <p>${task.description}</p>
+                                        <button class="deleteTaskButton" data-id="${task.id}">Delete</button>
+                                    `;
+                                    taskList.appendChild(taskElement);
+                                });
+                            });
+                    });
+            }
+        }
+    });
+});
+---FILE: styles.css
+body {
+    font-family: sans-serif;
+    margin: 20px;
+}
+
+h1 {
+    text-align: center;
+}
+
+#taskList {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.task {
+    border: 1px solid #ccc;
+    padding: 10px;
+    margin: 10px;
+    width: 300px;
+}
+
+.deleteTaskButton {
+    background-color: red;
+    color: white;
+    border: none;
+    padding: 5px 10px;
+    cursor: pointer;
+}
+---FILE: requirements.txt
+Flask
+Flask-SQLAlchemy
+sqlite
+---FILE: .gitignore
+__pycache__
+*.pyc
+*.pyo
+*.swp
+.env
+.env.example
+node_modules
+```
